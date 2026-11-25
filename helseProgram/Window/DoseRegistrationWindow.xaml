@@ -26,20 +26,26 @@
 
                     <StackPanel Grid.Column="0">
                         <TextBlock Margin="0,0,0,3" Text="Forordningsmiddel" />
-                        <ComboBox x:Name="MedicationComboBox"
+                            <ComboBox x:Name="MedicationComboBox"
                                   DisplayMemberPath="MedikamentNavn"
                                   SelectedValuePath="MedikamentId"
                                   IsTextSearchEnabled="True"
                                   TextSearch.TextPath="MedikamentNavn"
-                                  Height="27" />
-                    </StackPanel>
+                                  Height="27"
+                                  SelectionChanged="MedicationComboBoxSelect" />
+
+                            <TextBlock Margin="0,8,0,3" Text="Konsentrasjon" />
+                        <ComboBox x:Name="KonsentrasjonComboBox"
+                                Height="27"
+                                IsEnabled="False" Width="336" />
+                        </StackPanel>
 
                     <StackPanel Grid.Column="2">
                         <TextBlock Margin="0,0,0,3" Text="Doseform" />
                         <ComboBox x:Name="DoseFormComboBox"
                                   Height="27"
                                   SelectedIndex="0"
-                                  SelectionChanged="DoseFormComboBox_SelectionChanged">
+                                  SelectionChanged="DoseFormComboBoxSelectNy">
                             <ComboBoxItem Content="Velg..." />
                             <ComboBoxItem Content="Bolus" />
                             <ComboBoxItem Content="Infusjon" />
@@ -90,8 +96,7 @@
                             <TextBox x:Name="DoseTextBox"
                  Grid.Column="0"
                  Height="27"
-                 PreviewTextInput="DoseTextBox_PreviewTextInput"
-                 PreviewKeyDown="DoseTextBox_PreviewKeyDown" Grid.ColumnSpan="3" />
+                 Grid.ColumnSpan="3" />
 
                             <ComboBox x:Name="DoseUnitComboBox"
                   Grid.Column="4"
@@ -156,8 +161,7 @@
                         <TextBlock Margin="0,0,0,3" Text="Starttid" />
                         <TextBox x:Name="StartTimeTextBox"
                                  Height="27"
-                                 MaxLength="5"
-                                 ToolTip="Skriv klokkeslett i 24-timersformat, for eksempel 14:30" />
+                                 MaxLength="5" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
@@ -189,7 +193,7 @@
                         Height="28"
                         FontWeight="Bold"
                         Content="Bekreft medikament"
-                        Click="CreateDoseButton_Click" />
+                        Click="BekreftMedikament" />
             </DockPanel>
 
             <GroupBox Header="Registrerte doser" Margin="0,0,0,10">
@@ -225,7 +229,7 @@
                         Height="28"
                         FontWeight="Bold"
                         Content="Lukk"
-                        Click="CloseButton_Click" />
+                        Click="Lukk" />
             </DockPanel>
         </StackPanel>
     </ScrollViewer>

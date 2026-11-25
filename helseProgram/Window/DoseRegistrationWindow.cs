@@ -1,10 +1,7 @@
 ﻿using helseProgram.Data;
-using System.Collections.ObjectModel;
 using System.Globalization ;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
 using helseProgram.Modeller;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,15 +10,12 @@ namespace helseProgram;
 
 public partial class DoseRegistrationWindow : Window
 {
-    private const string velgLegemiddel = "Velg legemiddel...";
+    private readonly List<MedikamentAdministrering> registrerteDoser = new();
 
-    private readonly ObservableCollection<MedikamentAdministrering> registrerteDoser = new();
+    private readonly Dictionary<MedikamentAdministrering, string> konsentrasjonPerDose = new();
 
     /////Reza, Gir MainWindow tilgang til dosene
     public IReadOnlyList<MedikamentAdministrering> RegistrerteDoser => registrerteDoser;
-
-    private string stedForTablett = string.Empty;
-    private bool stedErLast;
 
     public DoseRegistrationWindow()
     {
@@ -29,11 +23,9 @@ public partial class DoseRegistrationWindow : Window
         FyllLegemiddelliste();
         FyllVarighetslister();
         OppdaterVarighet();
-
         DoseTextBox.Clear();
     }
-
-    private void FyllLegemiddelliste()
+    private void FyllLegemiddelliste() //fyller legemiddellisten med legemiddler fra databasen
     {
         using var db = new AppDbContext();
 
@@ -47,7 +39,7 @@ public partial class DoseRegistrationWindow : Window
         MedicationComboBox.SelectedIndex = -1;
     }
 
-    private void FyllVarighetslister()
+    private void FyllVarighetslister() //Setter opp timeren for infusjoner
     {
         for (var time = 0; time <= 24; time++)
         {
@@ -63,48 +55,69 @@ public partial class DoseRegistrationWindow : Window
         VarighetMinutt.SelectedIndex = 0;
     }
 
-    private void DoseFormComboBox_SelectionChanged(
-        object sender,
-        SelectionChangedEventArgs e)
+    //kontrollerer konsentrasjonsboksen i medikamentmenyen
+    private void MedicationComboBoxSelect(
+    object sender,
+    SelectionChangedEventArgs e)
     {
-        if (LocationTextBox is null)
+        if (KonsentrasjonComboBox is null)
         {
             return;
         }
 
-        var erTablett = string.Equals(
-            HentValgtTekst(DoseFormComboBox),
-            "Tablett",
-            StringComparison.OrdinalIgnoreCase);
+        KonsentrasjonComboBox.Items.Clear();
+        KonsentrasjonComboBox.IsEnabled = false;
 
-        // Sted er ikke relevant når doseformen er tablett
-        if (erTablett)
+        if (MedicationComboBox.SelectedItem is not Medikamenter medikament)
         {
-            if (!stedErLast)
+            return;
+        }
+
+        foreach (var variant in medikament.MedikamentTyper)
+        {
+            var konsentrasjoner = new List<string>();
+
+            //Varienter kan innholde flere vikrestoffer
+            foreach (var virkestoff in variant.Virkestoffer)
             {
-                stedForTablett = LocationTextBox.Text;
+                var tekst = "Ikke angitt";
+
+                if (virkestoff.Konsentrasjon.HasValue &&
+                    !string.IsNullOrWhiteSpace(virkestoff.KonsentrasjonEnhet))
+                {
+                    var verdi = virkestoff.Konsentrasjon.Value.ToString();
+                    tekst = $"{verdi} {virkestoff.KonsentrasjonEnhet}";
+                }
+
+                konsentrasjoner.Add($"{virkestoff.VirkestoffNavn} {tekst}");
             }
 
-            stedErLast = true;
-            LocationTextBox.Text = "--";
-            LocationTextBox.IsReadOnly = true;
-            LocationTextBox.IsHitTestVisible = false;
-            LocationTextBox.Focusable = false;
-            LocationTextBox.Foreground = Brushes.Gray;
-            LocationTextBox.Background = Brushes.LightGray;
-        }
-        else if (stedErLast)
-        {
-            stedErLast = false;
-            LocationTextBox.Text = stedForTablett;
-            LocationTextBox.IsReadOnly = false;
-            LocationTextBox.IsHitTestVisible = true;
-            LocationTextBox.Focusable = true;
-            LocationTextBox.Foreground = Brushes.Black;
-            LocationTextBox.Background = Brushes.White;
+            var konsentrasjon = string.Join(" + ", konsentrasjoner);
+
+            if (string.IsNullOrWhiteSpace(konsentrasjon))
+            {
+                konsentrasjon = "Ikke angitt";
+            }
+
+            KonsentrasjonComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = konsentrasjon,
+                Tag = konsentrasjon
+            });
         }
 
-        OppdaterVarighet();
+        if (KonsentrasjonComboBox.Items.Count == 0)
+        {
+            KonsentrasjonComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = "Ikke angitt",
+                Tag = "Ikke angitt"
+            });
+        }
+
+        KonsentrasjonComboBox.IsEnabled = medikament.MedikamentTyper.Count > 0;
+        KonsentrasjonComboBox.SelectedIndex =
+            KonsentrasjonComboBox.Items.Count == 1 ? 0 : -1;
     }
 
     private void KontinuerligCheckBox_Endret(
@@ -142,14 +155,19 @@ public partial class DoseRegistrationWindow : Window
         VarighetMinutt.IsEnabled = erInfusjon && !erKontinuerlig;
     }
 
-    private void CreateDoseButton_Click(object sender, RoutedEventArgs e)
+    private void BekreftMedikament(object sender, RoutedEventArgs e)
     {
+        //sjekke og valideringer om at alt har blir valgt og om at dato stemmer
         if (MedicationComboBox.SelectedItem is not Medikamenter valgtMedikament)
         {
             VisFeil("Velg et legemiddel.", MedicationComboBox);
             return;
         }
-
+        if (KonsentrasjonComboBox.SelectedItem is not ComboBoxItem valgtKonsentrasjon)
+        {
+            VisFeil("Velg en konsentrasjon.", KonsentrasjonComboBox);
+            return;
+        }
         var doseform = HentValgtTekst(DoseFormComboBox);
         var dosetekst = DoseTextBox.Text.Trim();
         var klokkeslettTekst = StartTimeTextBox.Text.Trim();
@@ -163,11 +181,11 @@ public partial class DoseRegistrationWindow : Window
         if (!ErGyldigDose(dosetekst, out var dose))
         {
             VisFeil(
-                "Skriv en gyldig dose større enn 0, for eksempel 1,5.",
+                "Skriv en gyldig dose større enn 0.",
                 DoseTextBox);
             return;
         }
-
+        
         if (!DateTime.TryParseExact(
                 klokkeslettTekst,
                 "HH:mm",
@@ -176,7 +194,7 @@ public partial class DoseRegistrationWindow : Window
                 out var klokkeslett))
         {
             VisFeil(
-                "Skriv starttid som tt:mm, for eksempel 14:30.",
+                "Skriv et gyldig klokkeslett.",
                 StartTimeTextBox);
             return;
         }
@@ -191,6 +209,48 @@ public partial class DoseRegistrationWindow : Window
         var administreringsmate =
             HentValgtTekst(AdministrationRouteComboBox);
 
+        //Valideringer av administrasjonsmåter og tilhødrende dosetyper. bra for øving
+        if (administreringsmate == "Intravenøst" &&
+            doseform != "Injeksjon" &&
+            doseform != "Infusjon")
+        {
+            VisFeil(
+                "Intravenøst krever injeksjon eller infusjon.",
+                DoseFormComboBox);
+
+            return;
+        }
+
+        if (administreringsmate == "Intramuskulært" &&
+            doseform != "Injeksjon")
+        {
+            VisFeil(
+                "Intramuskulært krever injeksjon.",
+                DoseFormComboBox);
+
+            return;
+        }
+
+        if (administreringsmate == "Subkutant" &&
+            doseform != "Injeksjon" &&
+            doseform != "Infusjon")
+        {
+            VisFeil(
+                "Subkutant krever injeksjon eller infusjon.",
+                DoseFormComboBox);
+
+            return;
+        }
+
+        if (doseform == "Tablett" && administreringsmate != "Oralt")
+        {
+            VisFeil(
+                "Tablett krever oralt som administreringsmåte.",
+                AdministrationRouteComboBox);
+
+            return;
+        }
+
         var startTid = dato.Date.Add(klokkeslett.TimeOfDay);
 
         var erKontinuerlig =
@@ -204,16 +264,10 @@ public partial class DoseRegistrationWindow : Window
             var timer = (int)VarighetTime.SelectedItem;
             var minutter = int.Parse(HentValgtTekst(VarighetMinutt));
             var varighet = TimeSpan.FromMinutes(timer * 60 + minutter);
-
-            if (varighet > DateTime.MaxValue - startTid)
-            {
-                VisFeil("Velg en tidligere startdato.", StartDatePicker);
-                return;
-            }
-
             endeTid = startTid.Add(varighet);
         }
 
+        //Registrering av medikamenter blir lagt til i miniliste nedenfor
         var administrering = new MedikamentAdministrering
         {
             MedikamentId = valgtMedikament.MedikamentId,
@@ -225,14 +279,14 @@ public partial class DoseRegistrationWindow : Window
             StartTid = startTid,
             EndeTid = endeTid,
             ErKontinuerlig = erKontinuerlig,
-            Lokalisasjon = stedErLast
-                ? string.Empty
-                : LocationTextBox.Text.Trim(),
+            Lokalisasjon = LocationTextBox.Text.Trim(),
             Kommentar = CommentTextBox.Text.Trim()
         };
 
+        konsentrasjonPerDose.Add(administrering, (string)valgtKonsentrasjon.Tag);
         registrerteDoser.Add(administrering);
 
+        //Viser de registrerte medikamentene i visningsgraden
         RegisteredDosesGrid.ItemsSource = registrerteDoser.Select(d =>
         {
             var varighetTekst = "--";
@@ -255,12 +309,11 @@ public partial class DoseRegistrationWindow : Window
 
                 Dose =
                     $"{d.Dose.ToString(CultureInfo.GetCultureInfo("nb-NO"))} {d.Enhet}",
+                    //igjen dosene vises med komma som desimal
 
-                Concentration = "--",
+                Concentration = konsentrasjonPerDose[d],
 
-                Administration = d.AdministreringsMetode == "Velg..."
-                    ? "--"
-                    : d.AdministreringsMetode,
+                Administration = d.AdministreringsMetode,
 
                 Duration = varighetTekst,
                 StartTime = d.StartTid.ToString("HH:mm"),
@@ -274,7 +327,8 @@ public partial class DoseRegistrationWindow : Window
         RegisteredDosesGrid.ScrollIntoView(
             RegisteredDosesGrid.Items[RegisteredDosesGrid.Items.Count - 1]);
 
-        NullstillDose();
+        //Feltene nullstilles
+        DoseTextBox.Clear(); 
         KontinuerligCheckBox.IsChecked = false;
         VarighetTime.SelectedIndex = 0;
         VarighetMinutt.SelectedIndex = 0;
@@ -282,14 +336,8 @@ public partial class DoseRegistrationWindow : Window
         DoseTextBox.Focus();
     }
 
-    private void NullstillDose()
-    {
-        DoseTextBox.Clear();
-    }
-
     private static bool ErGyldigDose(string tekst, out decimal verdi)
     {
-        // Godta både komma og punktum som desimaltegn.
         tekst = tekst.Replace('.', ',');
         var norsk = CultureInfo.GetCultureInfo("nb-NO");
 
@@ -299,9 +347,9 @@ public partial class DoseRegistrationWindow : Window
             norsk,
             out verdi) && verdi > 0;
     }
-
     private void VisFeil(string melding, FrameworkElement felt)
     {
+        //Feilvindu
         MessageBox.Show(
             this,
             melding,
@@ -322,39 +370,17 @@ public partial class DoseRegistrationWindow : Window
         return liste.SelectedItem?.ToString() ?? "";
     }
 
-    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    private void Lukk(object sender, RoutedEventArgs e)
     {
         Close();
     }
 
-
-    private void DoseTextBox_PreviewTextInput(
-        object sender,
-        TextCompositionEventArgs e)
+    private void DoseFormComboBoxSelectNy(
+    object sender,
+    SelectionChangedEventArgs e)
     {
-    }
-
-    private void DoseTextBox_PreviewKeyDown(
-        object sender,
-        KeyEventArgs e)
-    {
-    }
-
-    private void DoseTextBox_PreviewMouseDown(
-        object sender,
-        MouseButtonEventArgs e)
-    {
-    }
-
-    private void DoseTextBox_GotKeyboardFocus(
-        object sender,
-        KeyboardFocusChangedEventArgs e)
-    {
-    }
-
-    private void DoseTextBox_SelectionChanged(
-        object sender,
-        RoutedEventArgs e)
-    {
+        OppdaterVarighet();
     }
 }
+
+///////////////Ado////////////
