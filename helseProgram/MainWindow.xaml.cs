@@ -146,7 +146,56 @@ namespace helseProgram
                 DoseForm = d.AdministreringsType
             }).ToList();
         }
-        /////Reza, Viser hendelsen i tabell og tidslinje
+        ///// Reza START - Slett registrert dose /////
+
+        private void SlettDoseKnapp_Click(object sender, RoutedEventArgs e)
+        {
+            int indeks = MedikamenterDataGrid.SelectedIndex;
+
+            // Kontrollerer om en dose er valgt.
+            if (indeks < 0 || indeks >= registrerteDoser.Count)
+            {
+                MessageBox.Show("Velg en dose som skal slettes.");
+                return;
+            }
+            // Henter valgt dose før sletting.
+            var dose = registrerteDoser[indeks];
+
+            TimeSpan tidspunkt = TimeSpan.FromTicks(
+                dose.SimulasjonstidTicks.GetValueOrDefault());
+
+            // Sletter dosen fra tidslinjen.
+            Tidslinje.SlettDose(
+                dose.Medikament.MedikamentNavn,
+                tidspunkt,
+                klokke.SimulasjonsTid);
+
+            // Fjerner dosen fra listen.
+            registrerteDoser.RemoveAt(indeks);
+
+           
+
+            // Oppdaterer medikamenttabellen.
+            MedikamenterDataGrid.ItemsSource = null;
+
+            MedikamenterDataGrid.ItemsSource = registrerteDoser.Select(d => new
+            {
+                Simulasjonstid = TimeSpan.FromTicks(
+                    d.SimulasjonstidTicks.GetValueOrDefault())
+                    .ToString(@"hh\:mm\:ss"),
+
+                Medication = d.Medikament.MedikamentNavn,
+
+                Dose = $"{d.Dose.ToString(CultureInfo.GetCultureInfo("nb-NO"))} {d.Enhet}",
+
+                DoseForm = d.AdministreringsType
+
+            }).ToList();
+        }
+
+        
+
+
 
         private void Tidslinje_HendelseRegistrert(string hendelse)
         {
