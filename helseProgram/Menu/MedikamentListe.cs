@@ -1,6 +1,6 @@
 ﻿namespace helseProgram.menu;
 
-//dette er for searchbaren til medikantvalg menyen før vi integrerer en database
+//Ado dette er for searchbaren til medikantvalg menyen før vi integrerer en database
 public static class MedikamentListe
 {
     public static readonly string[] All =
@@ -19,9 +19,9 @@ public static class MedikamentListe
         "Midazolam",
         "Suxamethonium",
         "Rokuronium",
-        "NaCl",
-        "Plasmalyte",
-        "Ringer Acetat",
+        "NaClsmalyte",
+        "Rin",
+        "Plager Acetat",
         "Naloxon",
         "Flumazenil",
         "Robinol-Neostigmin",
