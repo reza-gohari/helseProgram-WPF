@@ -82,7 +82,45 @@ namespace helseProgram.Simulering
             TegnTidslinje(tidspunkt);
         }
 
-        //////Reza ,Legger til infusjon 
+        
+
+        ///// Reza START - Slett dose eller infusjon /////
+        public bool SlettDose(string navn, TimeSpan tidspunkt,
+                              TimeSpan simulasjonsTid)
+        {
+            // Søker etter vanlig dose.
+            int index = doseMarkeringer.FindIndex(d =>
+                d.Navn == navn &&
+                d.Tidspunkt == tidspunkt);
+
+            if (index != -1)
+            {
+                doseMarkeringer.RemoveAt(index);
+
+                TegnTidslinje(simulasjonsTid);
+
+                return true;
+            }
+
+            // Søker etter infusjon.
+            int infusjonIndex = infusjoner.FindIndex(i =>
+                i.Navn == navn &&
+                i.StartTid == tidspunkt);
+
+            if (infusjonIndex != -1)
+            {
+                infusjoner.RemoveAt(infusjonIndex);
+
+                VisAktiveInfusjoner();
+
+                TegnTidslinje(simulasjonsTid);
+
+                return true;
+            }
+
+            return false;
+        }
+        
         public void LeggTilInfusjon(string navn, TimeSpan startTid)
         {
             InfusjonMarkering infusjon = new InfusjonMarkering();
@@ -100,7 +138,7 @@ namespace helseProgram.Simulering
             TegnTidslinje(startTid);
         }
 
-       
+
         private void TegnTidslinje(TimeSpan simulasjonsTid)
         {
             TidslinjeCanvas.Children.Clear();
@@ -246,7 +284,12 @@ namespace helseProgram.Simulering
                 Foreground = new SolidColorBrush(Color.FromRgb(25, 74, 54))
             };
             Canvas.SetLeft(navn, x + 7);
-            Canvas.SetTop(navn,140);
+
+            // Reza: Fordeler medikamentnavnene på tre høyder.
+            int nummer = doseMarkeringer.IndexOf(dose);
+            double y = 122 + (nummer % 3) * 18;
+
+            Canvas.SetTop(navn, y);
             TidslinjeCanvas.Children.Add(navn);
         }
         ///// Reza ,Tegner infusjon med linje og navn.

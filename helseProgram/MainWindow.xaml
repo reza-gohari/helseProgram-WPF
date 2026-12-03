@@ -169,34 +169,56 @@
             </DataGrid>
         </GroupBox>
         <!-- REZA: Viser registrerte medikamenter under hendelseslisten -->
-        <GroupBox Grid.Row="3"
-                  Header="Registrerte medikamenter"
-                  Margin="10,0,10,5">
+<GroupBox Grid.Row="3"
+          Header="Registrerte medikamenter"
+          Margin="10,0,10,5">
 
-            <DataGrid x:Name="MedikamenterDataGrid"
-                      AutoGenerateColumns="False"
-                      IsReadOnly="True">
+    <DockPanel>
 
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Simulasjonstid"
-                                        Binding="{Binding Simulasjonstid}"
-                                        Width="120"/>
+        <!-- REZA: Sletteknapp for registrert dose -->
+        <Button DockPanel.Dock="Top"
+                Content="Slett valgt dose"
+                HorizontalAlignment="Right"
+                Width="120"
+                Height="25"
+                Margin="0,0,0,5"
+                Background="#C43D3D"
+                Foreground="White"
+                FontWeight="SemiBold"
+                Click="SlettDoseKnapp_Click"/>
 
-                    <DataGridTextColumn Header="Medikament"
-                                        Binding="{Binding Medication}"
-                                        Width="*"/>
+        <DataGrid x:Name="MedikamenterDataGrid"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  CanUserSortColumns="False">
 
-                    <DataGridTextColumn Header="Dose/Mengde"
-                                        Binding="{Binding Dose}"
-                                        Width="100"/>
+            <DataGrid.Columns>
 
-                    <DataGridTextColumn Header="Doseform"
-                                        Binding="{Binding DoseForm}"
-                                        Width="120"/>
-                </DataGrid.Columns>
+                <DataGridTextColumn Header="Simulasjonstid"
+                                    Binding="{Binding Simulasjonstid}"
+                                    Width="120"/>
 
-            </DataGrid>
-        </GroupBox>
+                <DataGridTextColumn Header="Medikament"
+                                    Binding="{Binding Medication}"
+                                    Width="*"/>
+
+                <DataGridTextColumn Header="Dose/Mengde"
+                                    Binding="{Binding Dose}"
+                                    Width="100"/>
+
+                <DataGridTextColumn Header="Doseform"
+                                    Binding="{Binding DoseForm}"
+                                    Width="120"/>
+
+            </DataGrid.Columns>
+
+        </DataGrid>
+
+    </DockPanel>
+
+</GroupBox>
     </Grid>
 </Window>
 
